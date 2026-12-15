@@ -152,6 +152,8 @@ class ContactRecognizer:
 
     def cancel(self):
         """A physical click: this touch is no longer a tap or a slide."""
+        if self.began is None:
+            return  # a separate button, pressed without a finger on the pad
         self.still = False
         self.edge = "no"
 

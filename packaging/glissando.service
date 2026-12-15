@@ -2,7 +2,8 @@
 Description=Glissando touchpad gestures
 Documentation=https://github.com/oabdallat/glissando
 PartOf=graphical-session.target
-After=graphical-session.target
+# Not After=graphical-session.target: that waits for plasma-workspace.target, which waits for this.
+After=plasma-core.target
 
 [Service]
 ExecStart=@BINDIR@/glissando daemon

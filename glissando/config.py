@@ -88,8 +88,10 @@ def check_binding(slot_id: str, binding) -> dict:
 
     if slot_id not in SLOTS:
         raise ConfigError(f"unknown gesture {slot_id!r}")
-    if not isinstance(binding, dict) or binding.get("type") not in ACTIONS:
+    if not isinstance(binding, dict) or not isinstance(binding.get("type"), str) or binding["type"] not in ACTIONS:
         raise ConfigError(f"{slot_id}: unknown action")
+    if not isinstance(binding.get("label", ""), str):
+        raise ConfigError(f"{slot_id}: label must be text")
     for field in ACTIONS[binding["type"]].fields:
         if field == "step":
             _number(binding.get("step"), 1, 25, f"{slot_id}: step")
@@ -165,6 +167,32 @@ def save(data: dict, path: Path | None = None) -> None:
     except BaseException:
         os.unlink(tmp)
         raise
+
+
+class Watch:
+    """Calls `changed()` when the config file changes, also when it is a link to a file elsewhere."""
+
+    def __init__(self, changed):
+        self.path, self.changed, self.monitors = config_path(), changed, {}
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._follow()
+
+    def _follow(self):
+        from gi.repository import Gio
+
+        self.files = {str(self.path), str(self.path.resolve())}
+        folders = {os.path.dirname(f) for f in self.files}
+        for gone in self.monitors.keys() - folders:
+            self.monitors.pop(gone).cancel()
+        for folder in folders - self.monitors.keys():  # folders, because every save replaces the file
+            monitor = Gio.File.new_for_path(folder).monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, None)
+            monitor.connect("changed", self._event)
+            self.monitors[folder] = monitor
+
+    def _event(self, _monitor, file, other, _event):
+        if self.files & {f.get_path() for f in (file, other) if f}:
+            self._follow()  # it may have become a link, or point somewhere else now
+            self.changed()
 
 
 def find_binding(data: dict, slot_id: str, app: str = "") -> dict | None:

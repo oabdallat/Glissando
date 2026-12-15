@@ -3,12 +3,12 @@
 import json
 import logging
 import signal
+import time
 
 from gi.repository import Gio, GLib
 
-from . import DAEMON_NAME, DAEMON_PATH, __version__, config, libinput
+from . import DAEMON_NAME, DAEMON_PATH, __version__, config, evdev, kwin, libinput
 from .actions import ACTIONS, Runner, describe
-from .evdev import ContactReader
 from .keyboard import Keyboard
 from .recognizer import ContactRecognizer, GestureRecognizer
 from .windows import ActiveApp
@@ -30,16 +30,21 @@ class Pad:
 
     def __init__(self, daemon, name, sysname):
         self.name = name
-        self.gestures = GestureRecognizer(daemon.lookup, daemon.fire, lambda: daemon.config, daemon.schedule)
+
+        def lookup(slot):
+            binding = daemon.lookup(slot)
+            return None if binding and daemon.is_off(sysname) else binding
+
+        self.gestures = GestureRecognizer(lookup, daemon.fire, lambda: daemon.config, daemon.schedule)
         self.reader = self.contacts = None
         self._source = 0
         try:
-            self.reader = ContactReader(f"/dev/input/{sysname}")
+            self.reader = evdev.ContactReader(f"/dev/input/{sysname}")
         except OSError as e:
             log.warning("%s: no edge slides or finger taps: %s", name, e)
             return
         self.contacts = ContactRecognizer(
-            self.reader.width, self.reader.height, daemon.lookup, daemon.fire, lambda: daemon.config)
+            self.reader.width, self.reader.height, lookup, daemon.fire, lambda: daemon.config)
         self._source = GLib.unix_fd_add_full(
             GLib.PRIORITY_DEFAULT, self.reader.fd, GLib.IOCondition.IN | GLib.IOCondition.HUP | GLib.IOCondition.ERR, self._ready)
 
@@ -77,9 +82,12 @@ class Daemon:
         self.config = config.default()
         self._path = config.config_path()
         self._load()
-        self._watch_config()
+        self._reload = 0
+        self._watch = config.Watch(self._config_changed)
         self._register()
         self._watch_session()
+        self._asked = {}  # sysname: when KWin was last asked about it
+        self.touchpads = kwin.Touchpads(bus, self._kwin_changed)
         self.libinput = libinput.Libinput()
         self._source = GLib.unix_fd_add_full(GLib.PRIORITY_DEFAULT, self.libinput.fd, GLib.IOCondition.IN, self._input)
         self._input()
@@ -95,15 +103,8 @@ class Daemon:
             log.error("Keeping the previous settings, %s: %s", self._path, e)
         self.active_app.want(self.config["enabled"] and len(self.config["profiles"]) > 1)
 
-    def _watch_config(self):
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        self._reload = 0
-        # Watch the folder: every save replaces the file.
-        self._monitor = Gio.File.new_for_path(str(self._path.parent)).monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, None)
-        self._monitor.connect("changed", self._config_changed)
-
-    def _config_changed(self, _monitor, file, other, _event):
-        if self._path.name not in (file.get_basename(), other and other.get_basename()) or self._reload:
+    def _config_changed(self):
+        if self._reload:
             return
 
         def reload():
@@ -147,6 +148,21 @@ class Daemon:
         except (GLib.Error, TypeError) as e:
             log.warning("Cannot follow user switching: %s", e)
 
+    def _kwin_changed(self):
+        self.mouse = evdev.mouse_connected()
+
+    def is_off(self, sysname):
+        """Switched off in KDE. We read the touchpad ourselves, so KWin does not stop its events for us."""
+        now = time.monotonic()
+        if sysname in self.touchpads.devices and now - self._asked.get(sysname, -1) >= 1:
+            self._asked[sysname] = now
+            try:
+                self.touchpads.reread(sysname)
+            except GLib.Error:
+                pass  # KWin is restarting: go by what it said last
+        pad = self.touchpads.devices.get(sysname, {})
+        return not pad.get("enabled", True) or bool(pad.get("disableEventsOnExternalMouse") and self.mouse)
+
     # Gestures
 
     def lookup(self, slot):
@@ -162,8 +178,11 @@ class Daemon:
         if not binding:
             return
         log.debug("%s: %s", slot, describe(binding))
-        self.runner.run(binding)
-        self._emit("Triggered", GLib.Variant("(ss)", (slot, describe(binding))))
+        try:
+            self.runner.run(binding)
+            self._emit("Triggered", GLib.Variant("(ss)", (slot, describe(binding))))
+        except Exception:  # GLib stops calling an input handler that raises, which would end all gestures
+            log.exception("%s failed", slot)
 
     @staticmethod
     def schedule(ms, callback):

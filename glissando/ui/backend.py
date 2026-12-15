@@ -28,6 +28,7 @@ class Backend(QObject):
         super().__init__(parent)
         self.bus = bus
         self._undo = None
+        self._unconfirmed = ""  # a touchpad that was switched off, until the user confirms it
         self._contacts, self._reader, self._notifier = [], None, None
         self._load_error = ""
         self._config = config.default()
@@ -38,10 +39,7 @@ class Backend(QObject):
         self._fusuma = False
         self.kwin = kwin.Touchpads(bus, self.touchpadsChanged.emit)
 
-        folder = config.config_path().parent
-        folder.mkdir(parents=True, exist_ok=True)
-        self._monitor = Gio.File.new_for_path(str(folder)).monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, None)
-        self._monitor.connect("changed", lambda *_: self._reload())
+        self._watch = config.Watch(self._reload)
         bus.signal_subscribe(DAEMON_NAME, DAEMON_NAME, "Triggered", DAEMON_PATH, None, Gio.DBusSignalFlags.NONE,
                              lambda *a: self.triggered.emit(*a[-1].unpack()))
         bus.signal_subscribe("org.kde.KWin", "org.kde.KWin.VirtualDesktopManager", None, "/VirtualDesktopManager", None,
@@ -312,6 +310,18 @@ class Backend(QObject):
             self.kwin.refresh()
 
     @Slot(str)
+    def switchOff(self, sysname):
+        self._unconfirmed = sysname
+        self.setTouchpad(sysname, "enabled", False)
+
+    @Slot(bool)
+    def settleOff(self, keep):
+        """Keep the touchpad off, or switch it back on when nobody confirmed. Safe to call more than once."""
+        sysname, self._unconfirmed = self._unconfirmed, ""
+        if sysname and not keep:
+            self.setTouchpad(sysname, "enabled", True)
+
+    @Slot(str)
     def resetTouchpad(self, sysname):
         try:
             self.kwin.reset(sysname)
@@ -323,6 +333,7 @@ class Backend(QObject):
 
     @Slot()
     def refreshHealth(self):
+        self.kwin.refresh()  # something else may have changed the touchpad settings
         self._fusuma = fusuma.running()
         self._health = [{"ok": ok, "text": text, "fix": fix} for ok, text, fix in service.checks()]
         self.healthChanged.emit()
@@ -340,6 +351,16 @@ class Backend(QObject):
     def startService(self):
         if error := service.enable():
             self.message.emit(f"The service did not start: {error}", False)
+
+    @Slot(result=str)
+    def fusumaLosses(self):
+        """What would stop working after taking over, "" when everything can be imported."""
+        try:
+            bindings, skipped = fusuma.read()
+        except (ValueError, OSError) as e:
+            self.message.emit(f"Nothing imported: {e}", False)
+            return "error"
+        return ", ".join(skipped) or ("" if bindings else "all of them, nothing in its settings could be used")
 
     @Slot()
     def importFusuma(self):

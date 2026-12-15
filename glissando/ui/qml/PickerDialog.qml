@@ -37,7 +37,7 @@ Kirigami.Dialog {
             Layout.margins: Kirigami.Units.largeSpacing
             Layout.topMargin: 0
             Keys.onDownPressed: { list.forceActiveFocus(); list.currentIndex = 0 }
-            onAccepted: if (root.found.length) root.choose(root.found[0])
+            onAccepted: if (text !== "" && root.found.length) root.choose(root.found[0])
         }
     }
     ListView {

@@ -13,6 +13,8 @@ FormCard.FormCardPage {
 
     function set(name, value) { backend.setTouchpad(pad.id, name, value) }
 
+    Component.onDestruction: backend?.settleOff(false)
+
     actions: Kirigami.Action {
         text: "Defaults"
         icon.name: "edit-undo-symbolic"
@@ -98,8 +100,8 @@ FormCard.FormCardPage {
             visible: page.pad !== null && page.pad.can["enabled"]
             checked: page.pad !== null && !!page.pad["enabled"]
             onToggled: {
-                page.set("enabled", checked)
-                if (!checked) keepOff.start(page.pad.id)
+                if (checked) page.set("enabled", true)
+                else { page.backend.switchOff(page.pad.id); keepOff.start() }
                 checked = Qt.binding(() => page.pad !== null && !!page.pad["enabled"])
             }
         }
@@ -156,15 +158,14 @@ FormCard.FormCardPage {
     }
     Kirigami.PromptDialog {  // without a mouse, a switched-off touchpad cannot be switched on again
         id: keepOff
-        property string device: ""
         property int seconds: 15
-        function start(id) { device = id; seconds = 15; open() }
+        function start() { seconds = 15; open() }
         title: "Keep the touchpad off?"
         subtitle: "It turns back on in " + seconds + " seconds. Press Enter to keep it off, or Esc to turn it on now."
         standardButtons: Kirigami.Dialog.NoButton
         property bool keep: false
         onOpened: { keep = false; keepButton.forceActiveFocus() }
-        onClosed: if (!keep) page.backend.setTouchpad(device, "enabled", true)
+        onClosed: page.backend.settleOff(keep)
         footer: RowLayout {
             Item { Layout.fillWidth: true }
             QQC2.Button {

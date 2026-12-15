@@ -62,7 +62,7 @@ def main() -> int:
     if _already_open(bus):
         return 0
     app = application()
-    engine, _backend = create(bus)
+    engine, backend = create(bus)
     if not engine.rootObjects():
         print("glissando: the window could not be opened. Are Kirigami and Kirigami Addons installed?", file=sys.stderr)
         return 1
@@ -77,7 +77,9 @@ def main() -> int:
         invocation.return_value(None)
 
     bus.register_object(PATH, Gio.DBusNodeInfo.new_for_xml(INTERFACE).interfaces[0], activate, None, None)
-    signal.signal(signal.SIGINT, signal.SIG_DFL)
+    for number in (signal.SIGTERM, signal.SIGINT):
+        GLib.unix_signal_add(GLib.PRIORITY_HIGH, number, lambda: app.quit() or GLib.SOURCE_REMOVE)
     code = app.exec()
+    backend.settleOff(False)  # closed before confirming: do not leave someone without a touchpad
     del engine  # before the backend it reads from
     return code

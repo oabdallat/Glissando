@@ -10,6 +10,19 @@ ColumnLayout {
     readonly property bool pad: backend.health.length === 0 || backend.health[0].ok
     spacing: Kirigami.Units.smallSpacing
 
+    Kirigami.PromptDialog {
+        id: takeOver
+        property string losses
+        title: "Not everything can be taken over"
+        subtitle: "These Fusuma gestures would stop working:\n\n" + losses + "\n\nYou can set them up in Glissando yourself."
+        standardButtons: Kirigami.Dialog.Cancel
+        customFooterActions: Kirigami.Action {
+            text: "Switch Fusuma off anyway"
+            icon.name: "document-import-symbolic"
+            onTriggered: { takeOver.close(); root.backend.importFusuma() }
+        }
+    }
+
     Kirigami.InlineMessage {
         Layout.fillWidth: true
         type: Kirigami.MessageType.Error
@@ -41,7 +54,13 @@ ColumnLayout {
         actions: Kirigami.Action {
             text: "Take over"
             icon.name: "document-import-symbolic"
-            onTriggered: root.backend.importFusuma()
+            onTriggered: {
+                const losses = root.backend.fusumaLosses()
+                if (losses === "error") return
+                if (losses === "") return root.backend.importFusuma()
+                takeOver.losses = losses
+                takeOver.open()
+            }
         }
     }
     Kirigami.InlineMessage {

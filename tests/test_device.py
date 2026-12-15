@@ -11,17 +11,17 @@ import unittest.mock
 from gi.repository import Gio, GLib
 
 import virtualpad
-from glissando import config, evdev
+from glissando import config, evdev, kwin
 from glissando.slots import SLOTS
 
 BUS_PATH = "/org/kde/KWin/InputDevice/"
 
 
-def keep_from_kwin(bus, sysname):
+def keep_from_kwin(bus, sysname, enabled=False):
     """The desktop must not react to test swipes."""
     try:
         bus.call_sync("org.kde.KWin", BUS_PATH + sysname, "org.freedesktop.DBus.Properties", "Set",
-                      GLib.Variant("(ssv)", ("org.kde.KWin.InputDevice", "enabled", GLib.Variant("b", False))),
+                      GLib.Variant("(ssv)", ("org.kde.KWin.InputDevice", "enabled", GLib.Variant("b", enabled))),
                       None, Gio.DBusCallFlags.NONE, 2000, None)
     except GLib.Error:
         pass  # not on Plasma
@@ -35,6 +35,8 @@ class RealDevice(unittest.TestCase):
 
         cls.home = tempfile.TemporaryDirectory()
         cls.enterClassContext(unittest.mock.patch.dict(os.environ, XDG_CONFIG_HOME=cls.home.name))
+        # The app leaves virtual touchpads alone, and ours is one.
+        cls.enterClassContext(unittest.mock.patch.object(kwin, "touchpads_from", lambda values: bool(values.get("touchpad"))))
         before = set(evdev.find_touchpads())
         cls.pad = virtualpad.VirtualPad()
         cls.addClassCleanup(cls.cleanup)
@@ -47,6 +49,7 @@ class RealDevice(unittest.TestCase):
         keep_from_kwin(cls.bus, os.path.basename(cls.path))
         cls.ran = []
         cls.daemon = Daemon(cls.bus, runner=unittest.mock.Mock(run=cls.ran.append))
+        cls.daemon.is_off = lambda sysname: False  # it is off in KWin, see keep_from_kwin
         cls.spin(0.2)
 
     @classmethod
@@ -129,6 +132,31 @@ class RealDevice(unittest.TestCase):
         self.daemon.in_front = True
         self.daemon.config["enabled"] = False
         self.assertEqual(self.perform(self.pad.rest, 4, 0.08), [])
+
+    def test_a_touchpad_that_is_off_does_nothing(self):
+        self.bind()
+        sysname = os.path.basename(self.path)
+        off = type(self.daemon).is_off
+        if os.environ.get("XDG_CURRENT_DESKTOP") == "KDE":
+            self.assertTrue(off(self.daemon, sysname))
+            for enabled in (True, False):  # followed while running
+                keep_from_kwin(self.bus, sysname, enabled)
+                self.spin(1.1)
+                self.assertIs(off(self.daemon, sysname), not enabled)
+        fake = {sysname: {"enabled": True, "disableEventsOnExternalMouse": True}}
+        with unittest.mock.patch.object(self.daemon.touchpads, "devices", fake), \
+                unittest.mock.patch.object(self.daemon.touchpads, "reread"):
+            for mouse in (True, False):
+                self.daemon.mouse = mouse
+                self.assertIs(off(self.daemon, sysname), mouse)
+        with unittest.mock.patch.object(self.daemon, "is_off", lambda _s: True):
+            self.assertEqual(self.perform(self.pad.rest, 4, 0.08), [])
+        self.assertEqual(self.perform(self.pad.rest, 4, 0.08), ["tap:4"])
+
+    def test_a_failing_action_does_not_end_the_gestures(self):
+        self.bind()
+        with unittest.mock.patch.object(self.daemon.runner, "run", side_effect=TypeError), self.assertLogs("glissando.daemon", "ERROR"):
+            type(self.daemon).fire(self.daemon, "tap:4")
 
     def test_config_is_reloaded_and_a_broken_one_is_survived(self):
         data = config.default()

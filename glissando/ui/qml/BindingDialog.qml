@@ -78,7 +78,7 @@ Kirigami.Dialog {
                 autoAccept: false
                 Layout.fillWidth: true
                 Keys.onDownPressed: list.forceActiveFocus()
-                onAccepted: if (list.count) root.choose(list.model[0].type)
+                onAccepted: if (text !== "" && list.count) root.choose(list.model[0].type)
             }
             QQC2.ScrollView {
                 Layout.fillWidth: true

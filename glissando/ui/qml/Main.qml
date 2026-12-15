@@ -23,6 +23,7 @@ Kirigami.ApplicationWindow {
         { name: "Settings", icon: "settings-configure-symbolic", page: "SettingsPage.qml" }
     ]
     function go(name) {
+        if (name === current && pageStack.depth > 0) return
         const place = places.find(p => p.name === name)
         current = name
         pageStack.clear()

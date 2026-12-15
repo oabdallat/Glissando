@@ -59,6 +59,11 @@ def _import_fusuma():
     from . import fusuma
 
     bindings, skipped = fusuma.read()
+    if skipped or not bindings:
+        print("These would stop working: " + (", ".join(skipped) or "all of them, nothing in its settings could be used"))
+        if not sys.stdin.isatty() or input("Switch Fusuma off anyway? [y/N] ").strip().lower() != "y":
+            print("Nothing was changed.")
+            return 1
     data = config.load()
     data["profiles"][0]["bindings"].update(bindings)
     config.save(data)

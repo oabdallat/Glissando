@@ -39,13 +39,13 @@ def touchpads_from(values: dict) -> bool:
 
 
 class Touchpads:
-    """`changed()` is called whenever a touchpad appears, goes away, or gets new settings from anywhere."""
+    """`changed()` is called whenever a touchpad appears, goes away, or gets new settings from us.
+
+    KWin sends no signal when something else changes a setting, so call `refresh` or `reread` to notice."""
 
     def __init__(self, bus: Gio.DBusConnection, changed=lambda: None):
         self.bus, self.changed = bus, changed
         self.devices: dict[str, dict] = {}  # sysname: KWin's properties
-        bus.signal_subscribe(NAME, PROPERTIES, "PropertiesChanged", None, DEVICE,
-                             Gio.DBusSignalFlags.NONE, self._device_changed)
         for name in ("deviceAdded", "deviceRemoved"):
             bus.signal_subscribe(NAME, None, name, ROOT, None, Gio.DBusSignalFlags.NONE, lambda *_: self.refresh())
         self.refresh()
@@ -69,11 +69,8 @@ class Touchpads:
         self.devices = found
         self.changed()
 
-    def _device_changed(self, _bus, _sender, path, _interface, _signal, args):
-        device = self.devices.get(path.rsplit("/", 1)[1])
-        if device is not None:
-            device.update(args.unpack()[1])
-            self.changed()
+    def reread(self, sysname):
+        self.devices[sysname] = self._call(f"{ROOT}/{sysname}", PROPERTIES, "GetAll", GLib.Variant("(s)", (DEVICE,)))[0]
 
     def can(self, sysname, setting):
         values = self.devices[sysname]
@@ -87,7 +84,7 @@ class Touchpads:
         self._call(f"{ROOT}/{sysname}", PROPERTIES, "Set",
                    GLib.Variant("(ssv)", (DEVICE, setting, GLib.Variant(kind, value))))
         # Choosing an option flips its alternatives, so read everything back.
-        self.devices[sysname] = self._call(f"{ROOT}/{sysname}", PROPERTIES, "GetAll", GLib.Variant("(s)", (DEVICE,)))[0]
+        self.reread(sysname)
         self.changed()
 
     def default(self, sysname, setting):

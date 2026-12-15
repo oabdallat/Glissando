@@ -34,6 +34,7 @@ class FakeKWin(kwin.Touchpads):
     def refresh(self):
         if not self.devices:
             self.devices = {"event5": dict(PAD)}
+        self.changed()
 
     def set(self, sysname, setting, value):
         self.devices[sysname][setting] = value
@@ -155,6 +156,41 @@ class Interface(unittest.TestCase):
         self.click("Save")
         self.assertEqual(self.binding("swipe:3:right"), {"type": "brightness-up", "step": 2, "repeat": True, "every": 3})
 
+    def test_enter_without_a_search_changes_nothing(self):
+        self.open()
+        self.click("Swipe down")
+        QTest.keyClick(self.window, Qt.Key.Key_Return)
+        self.wait()
+        self.click("Save")
+        self.assertEqual(self.binding("swipe:3:down")["type"], "volume-down")
+
+    def test_live_view_survives_a_second_click(self):
+        calls = []
+        with mock.patch.object(ui.Backend, "setLive", lambda _self, on: calls.append(on)):
+            self.open()
+            self.click("Live view")
+            self.click("Live view", "ItemDelegate")
+            self.assertEqual(calls, [True])
+
+    def test_taking_over_fusuma_asks_before_losing_gestures(self):
+        from glissando import fusuma
+
+        with mock.patch.object(fusuma, "running", return_value=True), mock.patch.object(fusuma, "turn_off") as off, \
+                mock.patch.object(fusuma, "read", return_value=({"swipe:3:left": {"type": "lock"}}, ["swipe:3:right"])) as read:
+            self.open()
+            self.click("Take over")
+            off.assert_not_called()
+            self.shot("take-over")
+            self.click("Cancel")
+            off.assert_not_called()
+            self.click("Take over")
+            self.click("Switch Fusuma off anyway")
+            off.assert_called_once()
+            self.assertEqual(self.binding("swipe:3:left"), {"type": "lock"})
+            read.return_value = ({"swipe:3:left": {"type": "mute"}}, [])
+            self.click("Take over")
+            self.assertEqual(off.call_count, 2)
+
     def test_record_keys(self):
         self.open()
         self.click("Press and hold")
@@ -234,7 +270,7 @@ class Interface(unittest.TestCase):
         device = self.backend.kwin.devices["event5"]
         self.assertTrue(device["leftHanded"])
         device["leftHanded"] = False  # changed in System Settings
-        self.backend.kwin.changed()
+        self.backend.refreshHealth()  # as when the window comes to the front
         self.wait()
         self.assertFalse(self.find("Left-handed", "Toggle").property("checked"))
 
@@ -251,6 +287,20 @@ class Interface(unittest.TestCase):
         self.click("Touchpad on")
         QTest.keyClick(self.window, Qt.Key.Key_Return)
         self.wait()
+        self.assertFalse(device["enabled"])
+
+    def test_an_unconfirmed_switch_off_is_undone(self):
+        self.open()
+        device = self.backend.kwin.devices["event5"]
+        self.click("Touchpad")
+        self.click("Touchpad on")
+        self.assertFalse(device["enabled"])
+        self.window.go("Gestures")  # the page goes away with its countdown
+        self.wait()
+        self.assertTrue(device["enabled"])
+        self.backend.switchOff("event5")
+        self.backend.settleOff(True)
+        self.backend.settleOff(False)  # what happens on quit
         self.assertFalse(device["enabled"])
 
     def test_restore_touchpad_defaults(self):

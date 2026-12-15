@@ -41,6 +41,23 @@ def find_touchpads() -> list[str]:
     return [p for p in (f"/dev/input/{n}" for n in sorted(names, key=lambda n: int(n[5:]))) if is_touchpad(p)]
 
 
+def mouse_connected() -> bool:
+    """A USB or Bluetooth mouse, which is what libinput counts as external."""
+    try:
+        names = [n for n in os.listdir("/run/udev/data") if n.startswith("c13:")]
+    except OSError:
+        return False
+    for name in names:
+        try:
+            with open(f"/run/udev/data/{name}", encoding="utf-8") as f:
+                lines = set(f.read().splitlines())
+        except OSError:
+            continue  # unplugged in between
+        if "E:ID_INPUT_MOUSE=1" in lines and "E:ID_INPUT_POINTINGSTICK=1" not in lines and lines & {"E:ID_BUS=usb", "E:ID_BUS=bluetooth"}:
+            return True
+    return False
+
+
 class ContactReader:
     """Reads one touchpad. `read()` returns a list of ("frame", seconds, {id: (x_mm, y_mm)}) and ("click",)."""
 
@@ -62,7 +79,7 @@ class ContactReader:
         except OSError:
             self.close()
             raise
-        self._dropped = False
+        self._dropped = self._clicked = False
 
     def close(self):
         if self.fd >= 0:
@@ -107,13 +124,14 @@ class ContactReader:
                         self._dropped = False
                         self._resync()
                     out.append(("frame", sec + usec / 1e6, self.contacts()))
+                    if self._clicked:  # after the frame, so a finger that lands and clicks at once is known
+                        self._clicked = False
+                        out.append(("click",))
                 elif self._dropped:
                     continue
                 elif kind == EV_ABS and code == MT_SLOT:
                     self.slot = min(max(value, 0), self.slots - 1)
                 elif kind == EV_ABS and code in (MT_ID, MT_X, MT_Y, MT_TOOL):
                     self.state[self.slot][code] = value
-                    if code == MT_ID and value >= 0:
-                        self.state[self.slot][MT_TOOL] = 0
                 elif kind == EV_KEY and BTN_LEFT <= code <= BTN_MIDDLE and value == 1:
-                    out.append(("click",))
+                    self._clicked = True
