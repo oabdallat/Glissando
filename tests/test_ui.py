@@ -190,6 +190,12 @@ class Interface(unittest.TestCase):
             read.return_value = ({"swipe:3:left": {"type": "mute"}}, [])
             self.click("Take over")
             self.assertEqual(off.call_count, 2)
+            self.enable.return_value = "no such service"
+            read.return_value = ({"swipe:3:left": {"type": "lock"}}, [])
+            self.click("Take over")
+            self.assertEqual(off.call_count, 2)  # Fusuma stays on when Glissando cannot replace it
+            self.assertEqual(self.binding("swipe:3:left"), {"type": "mute"})
+            self.assertIn("no such service", self.messages[-1])
 
     def test_record_keys(self):
         self.open()

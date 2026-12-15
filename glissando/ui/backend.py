@@ -369,6 +369,9 @@ class Backend(QObject):
         except (ValueError, OSError) as e:
             self.message.emit(f"Nothing imported: {e}", False)
             return
+        if error := service.enable():
+            self.message.emit(f"Fusuma stays on, because the service did not start: {error}", False)
+            return
         text = f"{len(bindings)} gestures imported, Fusuma is off"
         if skipped:
             text += f". Not imported: {', '.join(skipped)}"

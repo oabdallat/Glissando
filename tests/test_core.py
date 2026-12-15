@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from glissando import actions, cli, config, evdev, fusuma, keys
+from glissando import actions, cli, config, evdev, fusuma, keys, service
 from glissando.recognizer import ContactRecognizer, GestureRecognizer
 from glissando.slots import SLOTS, conflict
 
@@ -351,6 +351,17 @@ class Fusuma(unittest.TestCase):
             fusuma.turn_off()
             self.assertEqual(entry.read_text(), "[Desktop Entry]\nHidden=true\nExec=/x/fusuma\n")
 
+
+    def test_fusuma_stays_on_when_the_service_cannot_start(self):
+        with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, XDG_CONFIG_HOME=home), \
+                mock.patch.object(fusuma, "read", return_value=({"swipe:3:left": {"type": "lock"}}, [])), \
+                mock.patch.object(fusuma, "turn_off") as off, \
+                mock.patch.object(service.subprocess, "run", return_value=mock.Mock(returncode=1, stderr="", stdout="")), \
+                mock.patch("sys.stderr", io.StringIO()) as err:
+            self.assertEqual(cli.main(["import-fusuma"]), 1)
+            off.assert_not_called()
+            self.assertFalse(config.config_path().exists())
+            self.assertIn("not installed", err.getvalue())
 
     def test_nothing_is_switched_off_unasked(self):
         for found in (({}, []), ({"tap:4": ONCE}, ["swipe:3:left"])):

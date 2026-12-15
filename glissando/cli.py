@@ -56,7 +56,7 @@ def _monitor():
 
 
 def _import_fusuma():
-    from . import fusuma
+    from . import fusuma, service
 
     bindings, skipped = fusuma.read()
     if skipped or not bindings:
@@ -65,6 +65,8 @@ def _import_fusuma():
             print("Nothing was changed.")
             return 1
     data = config.load()
+    if error := service.enable():
+        raise OSError(f"Fusuma stays on, because the service did not start: {error}")
     data["profiles"][0]["bindings"].update(bindings)
     config.save(data)
     fusuma.turn_off()

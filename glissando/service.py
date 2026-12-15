@@ -24,6 +24,9 @@ def running() -> bool:
 def enable() -> str:
     """Start now and at every login. Returns an error message, or "" when it worked."""
     subprocess.run(["systemctl", "--user", "daemon-reload"], check=False)
+    if not installed():
+        return "Glissando is not installed, this copy runs from its source folder. " \
+               "Install it, or try it with: python3 -m glissando daemon"
     result = _systemctl("enable", "--now")
     return "" if result.returncode == 0 else result.stderr.strip() or "systemd could not start the service"
 
