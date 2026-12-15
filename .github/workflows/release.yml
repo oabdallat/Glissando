@@ -7,6 +7,9 @@ on:
 permissions:
   contents: write
 
+env:
+  GIT_DEFAULT_HASH: sha256  # this repository's format, which actions/checkout does not detect
+
 jobs:
   release:
     runs-on: ubuntu-latest
