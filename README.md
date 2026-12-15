@@ -92,6 +92,10 @@ python3 -m glissando            # the window, in another
 make test
 ```
 
+In VS Code, press F5 and pick **Window + gesture service**, or one of the test configurations. They use
+`/usr/bin/python3`, because PySide6 and PyGObject come from your distribution. Stop an installed copy first with
+`systemctl --user stop glissando`.
+
 The device tests create a virtual touchpad with uinput and send real swipes through the kernel and libinput. They need
 write access to `/dev/uinput` and are skipped without it. Stop other gesture tools first, because they see the virtual
 touchpad too. `GLISSANDO_SHOTS=/some/folder make test` saves pictures of every screen.

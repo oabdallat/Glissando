@@ -1,0 +1,107 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Window",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "glissando",
+      "args": [],
+      "python": "/usr/bin/python3",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "env": {
+        "QT_FORCE_STDERR_LOGGING": "1"
+      }
+    },
+    {
+      "name": "Gesture service",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "glissando",
+      "args": [
+        "-v",
+        "daemon"
+      ],
+      "python": "/usr/bin/python3",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Tests: core",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "unittest",
+      "args": [
+        "-v",
+        "tests/test_core.py"
+      ],
+      "python": "/usr/bin/python3",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "pythonArgs": [
+        "-W",
+        "ignore"
+      ],
+      "env": {
+        "QT_QPA_PLATFORM": "offscreen"
+      }
+    },
+    {
+      "name": "Tests: interface",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "unittest",
+      "args": [
+        "discover",
+        "-v",
+        "-s",
+        "tests",
+        "-p",
+        "test_ui.py"
+      ],
+      "python": "/usr/bin/python3",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "pythonArgs": [
+        "-W",
+        "ignore"
+      ],
+      "env": {
+        "QT_QPA_PLATFORM": "offscreen"
+      }
+    },
+    {
+      "name": "Tests: all",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "unittest",
+      "args": [
+        "discover",
+        "-v",
+        "-s",
+        "tests"
+      ],
+      "python": "/usr/bin/python3",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "pythonArgs": [
+        "-W",
+        "ignore"
+      ],
+      "env": {
+        "QT_QPA_PLATFORM": "offscreen"
+      }
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Window + gesture service",
+      "configurations": [
+        "Gesture service",
+        "Window"
+      ],
+      "stopAll": true
+    }
+  ]
+}
