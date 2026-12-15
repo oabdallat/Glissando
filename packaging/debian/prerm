@@ -1,0 +1,7 @@
+#!/bin/sh
+set -e
+if [ "$1" = remove ]; then
+    systemctl --global disable glissando.service 2>/dev/null || true
+fi
+# Python leaves these behind.
+find /usr/share/glissando -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null || true

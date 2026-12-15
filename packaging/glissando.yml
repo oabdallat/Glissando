@@ -1,0 +1,47 @@
+---
+File: DEP-11
+Version: "1.0"
+Origin: glissando
+---
+Type: desktop-application
+ID: io.github.oabdallat.glissando
+Package: glissando
+ProjectLicense: MIT
+Name:
+  C: Glissando
+Summary:
+  C: Touchpad gestures and settings for KDE Plasma
+Description:
+  C: >-
+    <p>Give every swipe, pinch, rotation, tap and hold on your touchpad a job: change the volume or
+    brightness, control music, arrange windows, press keys, open apps or run commands.
+    Slide along an edge for a quick slider, and give single apps their own gestures.</p>
+    <p>Pointer, tapping, scrolling and clicking settings are in the same window, and a live view shows
+    what your touchpad sees. Made for KDE Plasma 6 on Wayland.</p>
+Developer:
+  id: io.github.oabdallat
+  name:
+    C: Osama Abdallat
+Categories:
+- Settings
+- HardwareSettings
+Url:
+  homepage: https://github.com/oabdallat/glissando
+  bugtracker: https://github.com/oabdallat/glissando/issues
+Icon:
+  local:
+  - name: /usr/share/icons/hicolor/scalable/apps/io.github.oabdallat.glissando.svg
+    width: 128
+    height: 128
+  remote:
+  - url: https://raw.githubusercontent.com/oabdallat/glissando/main/assets/glissando-512.png
+    width: 512
+    height: 512
+Launchable:
+  desktop-id:
+  - io.github.oabdallat.glissando.desktop
+Provides:
+  binaries:
+  - glissando
+ContentRating:
+  oars-1.1: {}

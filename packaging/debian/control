@@ -1,0 +1,19 @@
+Package: glissando
+Version: @VERSION@
+Architecture: all
+Maintainer: Osama Abdallat <oabdallat@users.noreply.github.com>
+Section: kde
+Priority: optional
+Homepage: https://github.com/oabdallat/glissando
+Depends: python3 (>= 3.11), python3-gi, python3-yaml,
+ python3-pyside6.qtcore, python3-pyside6.qtgui, python3-pyside6.qtwidgets, python3-pyside6.qtqml,
+ python3-pyside6.qtquick, python3-pyside6.qtquickcontrols2, python3-pyside6.qtdbus,
+ qml6-module-org-kde-kirigami, qml6-module-org-kde-kirigamiaddons-formcard,
+ qml6-module-org-kde-desktop, qml6-module-qtquick-dialogs, qml6-module-qtquick-shapes, qml6-module-qtcore,
+ kde-cli-tools, libinput10, wireplumber, udev
+Recommends: plasma-workspace
+Description: Touchpad gestures and settings for KDE Plasma
+ Gives every swipe, pinch, rotation, tap and hold on the touchpad a job: volume,
+ brightness, media, windows, key presses, apps or commands. Edges work as
+ sliders, and single apps can have their own gestures. KDE's own touchpad
+ settings are in the same window. Needs KDE Plasma 6 on Wayland.

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- App stores (KDE Discover, GNOME Software) build Glissando's page from this file. Keep glissando.yml in sync. -->
+<component type="desktop-application">
+  <id>io.github.oabdallat.glissando</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Glissando</name>
+  <summary>Touchpad gestures and settings for KDE Plasma</summary>
+  <developer id="io.github.oabdallat">
+    <name>Osama Abdallat</name>
+  </developer>
+  <description>
+    <p>
+      Give every swipe, pinch, rotation, tap and hold on your touchpad a job: change the volume or
+      brightness, control music, arrange windows, press keys, open apps or run commands.
+      Slide along an edge for a quick slider, and give single apps their own gestures.
+    </p>
+    <p>
+      Pointer, tapping, scrolling and clicking settings are in the same window, and a live view shows
+      what your touchpad sees. Made for KDE Plasma 6 on Wayland.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.oabdallat.glissando.desktop</launchable>
+  <icon type="stock">io.github.oabdallat.glissando</icon>
+  <categories>
+    <category>Settings</category>
+    <category>HardwareSettings</category>
+  </categories>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Choose what each gesture does</caption>
+      <image>https://raw.githubusercontent.com/oabdallat/glissando/main/docs/gestures.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Touchpad settings</caption>
+      <image>https://raw.githubusercontent.com/oabdallat/glissando/main/docs/touchpad.png</image>
+    </screenshot>
+  </screenshots>
+  <branding>
+    <color type="primary" scheme_preference="light">#ffd9d0</color>
+    <color type="primary" scheme_preference="dark">#1b2033</color>
+  </branding>
+  <url type="homepage">https://github.com/oabdallat/glissando</url>
+  <url type="bugtracker">https://github.com/oabdallat/glissando/issues</url>
+  <provides>
+    <binary>glissando</binary>
+  </provides>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.0" date="2026-12-15"/>
+  </releases>
+</component>

@@ -1,0 +1,17 @@
+[Unit]
+Description=Glissando touchpad gestures
+Documentation=https://github.com/oabdallat/glissando
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=@BINDIR@/glissando daemon
+Restart=on-failure
+RestartSec=2
+# 3 means another copy is already running.
+RestartPreventExitStatus=3
+# Apps and commands started by a gesture keep running when the service restarts.
+KillMode=process
+
+[Install]
+WantedBy=plasma-workspace.target

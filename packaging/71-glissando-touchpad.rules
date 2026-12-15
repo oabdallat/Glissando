@@ -1,0 +1,3 @@
+# Lets the person at the screen read touchpads, and only touchpads. Keyboards stay private, which is
+# the difference to joining the "input" group. Has to sort before 73-seat-late.rules.
+ACTION!="remove", SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_TOUCHPAD}=="1", TAG+="uaccess"

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Glissando
+GenericName=Touchpad Gestures
+Comment=Set up touchpad gestures and settings
+Exec=glissando
+Icon=io.github.oabdallat.glissando
+Terminal=false
+StartupNotify=true
+Categories=Qt;KDE;Settings;HardwareSettings;
+Keywords=touchpad;trackpad;gesture;swipe;pinch;tap;scroll;volume;brightness;

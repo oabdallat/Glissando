@@ -1,0 +1,2 @@
+module Glissando
+singleton Brand 1.0 Brand.qml

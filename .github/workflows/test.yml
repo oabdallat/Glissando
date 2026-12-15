@@ -1,0 +1,37 @@
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  fedora:
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:latest
+    steps:
+      - run: dnf -y install git make rpm-build
+      - uses: actions/checkout@v5
+      - name: Build the RPM
+        run: |
+          make -f .copr/Makefile srpm
+          dnf -y builddep dist/*.src.rpm
+          rpmbuild --rebuild --define "_rpmdir $PWD/dist" dist/*.src.rpm
+      - name: Install it and run every test
+        run: |
+          dnf -y install dist/noarch/*.rpm dbus-daemon breeze-icon-theme
+          QT_QPA_PLATFORM=offscreen dbus-run-session make test
+
+  ubuntu:
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    steps:
+      - run: apt-get update && apt-get -y install git make
+      - uses: actions/checkout@v5
+      - name: Install the .deb and run every test
+        run: |
+          make deb
+          apt-get -y install ./dist/*.deb dbus-daemon breeze-icon-theme python3-pyside6.qttest
+          QT_QPA_PLATFORM=offscreen dbus-run-session make test
